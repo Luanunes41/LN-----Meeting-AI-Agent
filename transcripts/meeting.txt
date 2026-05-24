@@ -1,0 +1,13 @@
+Cliente quer implementar HubSpot.
+
+Problemas:
+- pipeline desorganizado
+- SDR sem processo
+- sem automação
+
+Próximos passos:
+- enviar proposta
+- marcar reunião técnica
+
+Prazo:
+30 dias.
