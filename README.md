@@ -1,56 +1,62 @@
 # Meeting AI Agent
 
-AI-powered multi-agent meeting intelligence system integrated with HubSpot CRM.
+Sistema de inteligência de reuniões com múltiplos agentes de I.A, integrado ao Google Calendar/Drive e ao HubSpot CRM.
 
-This project uses Python, CrewAI, Groq LLMs and HubSpot APIs to transform meeting transcripts into operational actions automatically.
+Este projeto usa Python, CrewAI (orquestração), Groq LLMs (motor de inferência gratuito para os agentes), as APIs do Google Calendar/Drive e a API do HubSpot para transformar reuniões finalizadas no Google Meet em ações operacionais direto no Deal correspondente do HubSpot, automaticamente.
 
-The system analyzes meetings, extracts insights, identifies risks, generates operational tasks and integrates directly with HubSpot CRM.
-
----
-
-# Features
-
-- AI meeting analysis
-- Multi-agent architecture with CrewAI
-- Executive meeting summaries
-- Task extraction
-- Risk identification
-- HubSpot task automation
-- Structured outputs with Pydantic
-- Modular and scalable architecture
-- CRM operational intelligence
+Depois que uma chamada no Google Meet termina, o agente verifica o Google Calendar em busca de reuniões recém-finalizadas, localiza a transcrição automática do Meet no Google Drive, processa o texto com um crew do CrewAI (3 agentes, todos rodando no Groq) para extrair resumo/riscos/tarefas/sentimento, identifica a qual Deal aquela reunião pertence (pelos participantes) e escreve uma Nota e Tarefas de acompanhamento direto nesse Deal.
 
 ---
 
-# Architecture
+# Funcionalidades
+
+- Análise de reunião com múltiplos agentes (CrewAI), rodando no Groq (inferência gratuita)
+- Captura automática da transcrição do Google Meet no Google Drive
+- Identificação do Deal correspondente via participantes do Google Calendar
+- Resumos executivos, extração de tarefas, identificação de riscos e sentimento
+- Criação automática de Nota + Tarefas no Deal do HubSpot
+- Saídas estruturadas com Pydantic
+- Execução agendada (Agendador de Tarefas do Windows), sem upload manual
+- Arquitetura modular e escalável
+
+---
+
+# Arquitetura
 
 ```text
-Meeting Transcript
+Reunião no Google Meet termina
         ↓
-     CrewAI
+Google Calendar (eventos recém-finalizados)
         ↓
- ┌───────────────┐
- │ Summary Agent │
- └───────────────┘
+Google Drive (transcrição do Meet)
         ↓
- ┌────────────┐
- │ Task Agent │
- └────────────┘
+     CrewAI (agentes rodando no Groq)
         ↓
- ┌────────────┐
- │ Risk Agent │
- └────────────┘
+ ┌──────────────────┐
+ │ Agente de Resumo │
+ └──────────────────┘
         ↓
-   HubSpot CRM
+ ┌───────────────────┐
+ │ Agente de Tarefas │
+ └───────────────────┘
+        ↓
+ ┌──────────────────┐
+ │ Agente de Riscos │
+ └──────────────────┘
+        ↓
+Identificação do Deal no HubSpot (via e-mails dos participantes)
+        ↓
+Nota + Tarefas criadas no Deal
 ```
 
 ---
 
-# Tech Stack
+# Stack Tecnológica
 
 - Python 3.11
-- CrewAI
-- Groq API
+- CrewAI (orquestração multi-agente)
+- Groq API (motor de LLM dos agentes)
+- Google Calendar API / Google Drive API
 - Pydantic
 - HubSpot API
 - Requests
@@ -58,85 +64,58 @@ Meeting Transcript
 
 ---
 
-# Project Structure
+# Estrutura do Projeto
 
 ```text
 app/
 │
-├── __init__.py
-│
 ├── agents/
-│   ├── __init__.py
-│   └── meeting_agent.py
-│
-├── crew/
-│   ├── __init__.py
-│   ├── agents.py
-│   ├── tasks.py
-│   └── crew.py
+│   ├── meeting_agent.py        # process_meeting(): executa o crew, valida com Pydantic
+│   └── crew/
+│       ├── agents.py            # Agentes de Resumo/Tarefas/Riscos, todos usando o LLM do Groq
+│       ├── tasks.py              # Descrições de tarefa com saída em JSON estruturado, por agente
+│       └── crew.py               # roda o crew e une as saídas dos 3 agentes em um resultado só
 │
 ├── models/
-│   ├── __init__.py
 │   └── meeting_response.py
 │
 ├── services/
-│   ├── __init__.py
-│   ├── groq_service.py
-│   └── hubspot_service.py
+│   ├── google_auth.py             # credenciais OAuth para Calendar/Drive
+│   ├── calendar_service.py        # busca eventos recém-finalizados
+│   ├── drive_service.py           # localiza e lê a transcrição do Meet
+│   ├── processed_events_store.py  # controle de duplicidade/retentativa
+│   └── hubspot_service.py         # identificação do Deal, criação de Nota/Tarefa
 │
 ├── utils/
-│   ├── __init__.py
 │   └── logger.py
 │
-└── main.py
+├── main.py             # demo manual com um único arquivo de transcrição
+└── meeting_poller.py   # ciclo de verificação: Calendar -> Drive -> Crew -> Deal no HubSpot
 ```
 
 ---
 
-# AI Agents
+# Agentes de I.A
 
-## Summary Agent
+Os três agentes rodam no mesmo LLM do Groq (`llama-3.3-70b-versatile`, gratuito), orquestrados pelo CrewAI, cada um devolvendo um fragmento de JSON estruturado que é unido no resultado final.
 
-Responsible for generating executive summaries from meetings.
+## Agente de Resumo
 
-### Responsibilities
+Cria o resumo executivo e avalia o sentimento geral da reunião.
 
-- Summarize meetings
-- Highlight important discussions
-- Extract business context
-- Create executive summaries
+## Agente de Tarefas
 
----
+Identifica próximos passos e tarefas operacionais.
 
-## Task Agent
+## Agente de Riscos
 
-Responsible for identifying operational tasks and next steps.
-
-### Responsibilities
-
-- Extract operational actions
-- Identify follow-ups
-- Generate actionable tasks
-- Support RevOps workflows
+Identifica riscos, gargalos e problemas operacionais.
 
 ---
 
-## Risk Agent
+# Instalação
 
-Responsible for identifying operational and commercial risks.
-
-### Responsibilities
-
-- Detect bottlenecks
-- Identify missing processes
-- Analyze operational risks
-- Detect commercial concerns
-
----
-
-# Installation
-
-## Clone Repository
+## Clonar o Repositório
 
 ```bash
 git clone <repository_url>
@@ -145,7 +124,7 @@ cd meeting-ai
 
 ---
 
-## Create Virtual Environment
+## Criar o Ambiente Virtual
 
 ```bash
 py -3.11 -m venv .venv
@@ -153,7 +132,7 @@ py -3.11 -m venv .venv
 
 ---
 
-## Activate Virtual Environment
+## Ativar o Ambiente Virtual
 
 ### Windows
 
@@ -163,7 +142,7 @@ py -3.11 -m venv .venv
 
 ---
 
-## Install Dependencies
+## Instalar Dependências
 
 ```bash
 pip install -r requirements.txt
@@ -171,134 +150,142 @@ pip install -r requirements.txt
 
 ---
 
-# Environment Variables
+# Variáveis de Ambiente
 
-Create a `.env` file in the root directory.
+Crie um arquivo `.env` na raiz do projeto.
 
 ```env
-GROK_API_KEY=your_groq_api_key
-HUBSPOT_ACCESS_TOKEN=your_hubspot_access_token
+GROK_API_KEY=sua_api_key_do_groq
+HUBSPOT_ACCESS_TOKEN=seu_access_token_do_hubspot
+
+GOOGLE_CREDENTIALS_PATH=credentials.json
+GOOGLE_TOKEN_PATH=token.json
+GOOGLE_POLL_WINDOW_MINUTES=60
+GOOGLE_TRANSCRIPT_MAX_RETRY_AGE_MINUTES=180
+HUBSPOT_DEFAULT_TASK_DUE_DAYS=3
+PROCESSED_EVENTS_DB_PATH=data/processed_events.json
+LOG_LEVEL=INFO
 ```
 
 ---
 
-# Running the Project
+# Configuração do Google
+
+1. No Google Cloud Console, crie/selecione um projeto e ative a **Google Calendar API** e a **Google Drive API**.
+2. Configure a tela de consentimento OAuth (Interna se for um Workspace gerenciado, ou Externa + adicione seu próprio e-mail como usuário de teste).
+3. Crie um OAuth Client ID do tipo **Desktop app** e baixe como `credentials.json` na raiz do repositório (caminho configurável via `GOOGLE_CREDENTIALS_PATH`). Esse arquivo e o `token.json` gerado por ele são segredos — ambos estão no `.gitignore`.
+4. Confirme que a transcrição do Google Meet está habilitada no seu Workspace e ativada por reunião (o anfitrião liga "Transcrição" na interface do Meet) — sem isso, nenhuma transcrição é gerada.
+5. Execute uma vez, localmente, qualquer código que chame `google_auth.get_credentials()` para completar o consentimento interativo e gerar o `token.json`, **antes** de registrar a tarefa agendada (o Agendador de Tarefas roda sem interface, sem conseguir completar o consentimento pelo navegador).
+
+---
+
+# Executando o Projeto
+
+Demo manual com um único arquivo de transcrição (não precisa de Google/HubSpot):
 
 ```bash
 python -m app.main
 ```
 
----
+Ciclo de verificação — confere o Calendar em busca de reuniões recém-finalizadas, busca a transcrição no Drive, analisa com o crew e escreve no Deal correspondente do HubSpot. Feito para rodar em um agendamento (ex: a cada 15–30 minutos via Agendador de Tarefas do Windows), não como um processo contínuo:
 
-# Example Meeting Input
-
-```text
-Client wants to implement HubSpot.
-
-Problems:
-- disorganized pipeline
-- no SDR process
-- lack of automation
-
-Next steps:
-- send proposal
-- schedule technical meeting
-
-Deadline:
-30 days
+```bash
+python -m app.meeting_poller
 ```
 
 ---
 
-# Example Output
+# Exemplo de Entrada
+
+```text
+Cliente quer implementar HubSpot.
+
+Problemas:
+- pipeline desorganizado
+- SDR sem processo
+- sem automação
+
+Próximos passos:
+- enviar proposta
+- marcar reunião técnica
+
+Prazo:
+30 dias
+```
+
+---
+
+# Exemplo de Saída
 
 ```text
 SUMMARY:
 
-Implementation of HubSpot for pipeline organization and process automation.
+Implementação do HubSpot para organização do pipeline e automação de processos.
 
 TASKS:
 
-- Analyze current pipeline
-- Develop SDR process
-- Implement automations
+- Analisar pipeline atual
+- Desenvolver processo de SDR
+- Implementar automações
 
 RISKS:
 
-- Disorganized pipeline
-- Lack of SDR process
-- Lack of automation
+- Pipeline desorganizado
+- Falta de processo de SDR
+- Falta de automação
 ```
 
 ---
 
-# HubSpot Integration
+# Integração com o HubSpot
 
-The system can automatically:
+Para cada reunião processada, o agente identifica o Contato do HubSpot pelos participantes e o Deal associado a ele, e então automaticamente:
 
-- Create tasks
-- Update CRM records
-- Generate operational follow-ups
-- Support RevOps workflows
-- Automate CRM operational processes
+- Cria uma Nota no Deal com o resumo, os riscos e o sentimento
+- Cria uma Tarefa no Deal para cada próximo passo extraído
+- Pula e registra no log a reunião (sem travar) caso nenhum Deal seja encontrado
 
 ---
 
-# Multi-Agent Workflow
+# Capacidades Atuais
 
-```text
-Meeting Transcript
-        ↓
-Summary Agent
-        ↓
-Task Agent
-        ↓
-Risk Agent
-        ↓
-HubSpot CRM
-```
+- Captura transcrições do Google Meet no Google Drive após o fim da chamada
+- Identifica o Deal do HubSpot via participantes do Calendar
+- Coordena múltiplos agentes de I.A (CrewAI) rodando no Groq
+- Gera resumos executivos
+- Extrai tarefas operacionais e próximos passos
+- Identifica riscos e gargalos
+- Cria Notas + Tarefas no Deal correspondente do HubSpot
+- Valida as saídas com Pydantic
+- Controle de duplicidade/retentativa para transcrições que ainda não ficaram prontas
 
 ---
 
-# Current Capabilities
+# Melhorias Futuras
 
-- Process meeting transcripts
-- Generate executive summaries
-- Extract operational tasks
-- Identify risks and bottlenecks
-- Create HubSpot tasks automatically
-- Validate outputs with Pydantic
-- Coordinate multiple AI agents
-
----
-
-# Future Improvements
-
-- Audio upload support
-- Speech-to-text integration
-- Real-time meeting assistant
-- Deal intelligence analysis
-- Sentiment analysis
-- Workflow automation builder
-- FastAPI backend
-- MongoDB persistence
-- Slack integration
-- Dashboard UI
-- Real-time CRM updates
-- AI workflow orchestration
+- Assistente de reunião em tempo real
+- Análise de inteligência de Deal
+- Construtor de automação de fluxos
+- Backend em FastAPI
+- Persistência em MongoDB
+- Integração com Slack
+- Dashboard
+- Atualizações em tempo real no CRM
+- Orquestração de fluxos de I.A
 
 ---
 
-# Requirements
+# Requisitos
 
 - Python 3.11
-- HubSpot Private App
-- Groq API Key
+- Private App do HubSpot
+- API Key do Groq
+- Projeto no Google Cloud com as APIs do Calendar e Drive ativadas
 
 ---
 
-# Author
+# Autor
 
 Luan
 
-AI RevOps & Automation Architecture
+Arquitetura de RevOps & Automação com I.A

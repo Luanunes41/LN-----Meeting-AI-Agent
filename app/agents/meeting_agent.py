@@ -1,9 +1,9 @@
-from app.services.groq_service import analyze_meeting
+from app.agents.crew.crew import run_meeting_crew
 from app.models.meeting_response import MeetingResponse
 
 def process_meeting(transcript):
 
-    data = analyze_meeting(transcript)
+    data = run_meeting_crew(transcript)
 
     validated_response = MeetingResponse(**data)
 
